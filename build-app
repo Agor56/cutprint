@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root=$(cd -P -- "$(dirname -- "$0")" && pwd)
+stage=$(mktemp -d -t cutprint-app)
+trap 'rm -rf -- "$stage"' EXIT
+target="$(uname -m)-apple-macosx14.0"
+bundle="$stage/Cutprint.app"
+destination="$root/Cutprint.app"
+mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
+
+xcrun swiftc -swift-version 6 -target "$target" -module-cache-path "$stage/modules" \
+    "$root/macOS/CutprintApp.swift" "$root/macOS/CutprintModel.swift" -o "$bundle/Contents/MacOS/Cutprint"
+
+xcrun swift -module-cache-path "$stage/modules" "$root/macOS/MakeIcon.swift" \
+    "$bundle/Contents/Resources/Cutprint.icns"
+cp "$root/macOS/Info.plist" "$bundle/Contents/Info.plist"
+xattr -cr "$bundle"
+codesign --force --sign - --timestamp=none "$bundle"
+codesign --verify --deep --strict "$bundle"
+
+if [[ -e $destination ]]; then
+    mv -- "$destination" "$stage/previous.app"
+fi
+if mv -- "$bundle" "$destination"; then
+    # File Provider can attach Finder metadata when the bundle enters Documents.
+    if codesign --verify --deep "$destination"; then
+        printf 'Built %s\n' "$destination"
+        exit 0
+    fi
+    mv -- "$destination" "$stage/failed.app"
+fi
+if [[ -e $stage/previous.app ]]; then
+    mv -- "$stage/previous.app" "$destination"
+fi
+exit 1

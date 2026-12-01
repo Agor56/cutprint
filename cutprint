@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+    cat <<'HELP'
+Cutprint turns a local video into an editing guide.
+
+  ./cutprint --build
+  ./cutprint VIDEO OUTPUT_FOLDER [--seconds 1–60] [--ocr-lang LANGUAGE]
+
+LANGUAGE can be eng, spa, heb, or rus. Use off to skip captions.
+The analysis container runs with internet access turned off.
+HELP
+}
+
+mount_spec() {
+    local source
+    source=$(printf '%s' "$1" | sed 's/"/""/g')
+    printf 'type=bind,"source=%s",target=%s%s' "$source" "$2" "$3"
+}
+
+if [[ $# -eq 0 || $1 == --help || $1 == -h ]]; then
+    usage
+    exit 0
+fi
+
+if ! command -v docker >/dev/null; then
+    printf '%s\n' 'Cutprint needs Docker Desktop or Docker Engine.' >&2
+    exit 1
+fi
+
+project=$(cd -P -- "$(dirname -- "$0")" && pwd)
+image=cutprint:local
+
+if [[ $# -eq 1 && $1 == --build ]]; then
+    exec docker build --pull -t "$image" "$project"
+fi
+
+if [[ $# -lt 2 ]]; then
+    usage >&2
+    exit 2
+fi
+
+if [[ ! -f $1 || ! -r $1 ]]; then
+    printf '%s\n' 'Choose a readable local video file.' >&2
+    exit 2
+fi
+video=$(cd -P -- "$(dirname -- "$1")" && printf '%s/%s\n' "$PWD" "$(basename -- "$1")")
+
+if ! docker image inspect "$image" >/dev/null; then
+    printf '%s\n' 'Start Docker and run ./cutprint --build before the first analysis.' >&2
+    exit 1
+fi
+
+mkdir -p -- "$2"
+output=$(cd -P -- "$2" && pwd)
+shift 2
+
+exec docker run --rm --pull=never --init --network none --read-only \
+    --cap-drop ALL --security-opt no-new-privileges \
+    --memory 768m --memory-swap 768m --cpus 2 --pids-limit 64 \
+    --user "$(id -u):$(id -g)" \
+    --tmpfs /tmp:rw,noexec,nosuid,nodev,size=384m,mode=1777 \
+    --mount "$(mount_spec "$video" /input/video ,readonly)" \
+    --mount "$(mount_spec "$output" /output '')" \
+    "$image" /input/video /output "$@"

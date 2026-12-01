@@ -1,0 +1,4 @@
+**
+!Dockerfile
+!cutprint_core/
+!cutprint_core/*.py

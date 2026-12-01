@@ -1,6 +1,12 @@
-# Cutprint
+<p align="center">
+  <img src="docs/assets/cutprint-icon.png" alt="Cutprint app icon" width="96" height="96">
+</p>
+
+<h1 align="center">Cutprint</h1>
 
 Turn a video file into a short guide for editing your own footage in the same style. Cutprint measures hard cuts, caption placement and line size, face framing, color, and how much the image moves between cuts.
+
+![Cutprint on macOS showing a completed style guide, its color palette, and the analysis settings](docs/assets/cutprint-macos.png)
 
 ## Run on your Mac
 
